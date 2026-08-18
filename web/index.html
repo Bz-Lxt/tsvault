@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>tsvault 运维页</title>
+<style>
+*{box-sizing:border-box}
+body{font-family:ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;margin:0;background:#0b1220;color:#e5eefc;line-height:1.5}
+header{padding:22px 32px;background:#111b2e;border-bottom:1px solid #243044}
+header h1{margin:0;font-size:22px;font-weight:600}
+header p{margin:4px 0 0;color:#94a3b8;font-size:13px}
+main{padding:24px 32px;display:grid;gap:18px;max-width:980px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}
+card{display:block;background:#152238;border:1px solid #243044;border-radius:12px;padding:18px}
+card h2{margin:0 0 8px;font-size:15px;color:#7dd3fc}
+card table{width:100%;border-collapse:collapse;font-size:13px}
+card th,card td{text-align:left;padding:6px 8px;border-bottom:1px solid #1e2942}
+card th{color:#94a3b8;font-weight:500}
+a{color:#7dd3fc;text-decoration:none}
+a:hover{text-decoration:underline}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px}
+.empty{color:#64748b;font-size:13px}
+.tag{display:inline-block;background:#1e2942;color:#7dd3fc;border-radius:4px;padding:1px 6px;font-size:11px;margin-right:4px}
+</style>
+</head>
+<body>
+<header>
+<h1>tsvault 运维页</h1>
+<p>时序写入与降采样 · SQLite + WAL · Asia/Shanghai</p>
+</header>
+<main>
+<card>
+<h2>健康</h2>
+<p><a href="/health">/health</a> · <a href="/v1/series">/v1/series</a> · <a href="/v1/rollup">/v1/rollup</a></p>
+<p class="mono" id="clock">—</p>
+</card>
+<card>
+<h2>序列</h2>
+<table id="series"><thead><tr><th>name</th><th>points</th><th>blocks</th></tr></thead><tbody></tbody></table>
+</card>
+<card>
+<h2>最近写入</h2>
+<table id="recent"><thead><tr><th>series</th><th>ts</th><th>value</th></tr></thead><tbody></tbody></table>
+</card>
+<card>
+<h2>最近错误</h2>
+<table id="errors"><thead><tr><th>series</th><th>ts</th><th>status</th></tr></thead><tbody></tbody></table>
+</card>
+</main>
+<script>
+function fmt(n){return n===undefined?'':String(n)}
+async function load(){
+  try{
+    const s=await (await fetch('/v1/series')).json();
+    const sb=document.querySelector('#series tbody'); sb.innerHTML='';
+    (s.series||[]).forEach(r=>{const tr=document.createElement('tr');
+      tr.innerHTML='<td class=mono>'+r.name+'</td><td>'+fmt(r.points)+'</td><td>'+fmt(r.blocks)+'</td>';
+      sb.appendChild(tr)});
+    const rp=await (await fetch('/v1/recent?n=10')).json();
+    const rb=document.querySelector('#recent tbody'); rb.innerHTML='';
+    (rp.rows||[]).forEach(r=>{const tr=document.createElement('tr');
+      tr.innerHTML='<td class=mono>'+r.series+'</td><td>'+fmt(r.ts)+'</td><td>'+fmt(r.value)+'</td>';
+      rb.appendChild(tr)});
+    const er=await (await fetch('/v1/errors?n=10')).json();
+    const eb=document.querySelector('#errors tbody'); eb.innerHTML='';
+    if(!(er.rows||[]).length){eb.innerHTML='<tr><td colspan=3 class=empty>无错误</td></tr>'}
+    er.rows.forEach(r=>{const tr=document.createElement('tr');
+      tr.innerHTML='<td class=mono>'+r.series+'</td><td>'+fmt(r.ts)+'</td><td>'+r.status+'</td>';
+      eb.appendChild(tr)});
+  }catch(e){document.getElementById('clock').textContent='load failed: '+e}
+}
+load(); setInterval(load,5000);
+</script>
+</body>
+</html>

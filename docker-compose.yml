@@ -1,0 +1,27 @@
+services:
+  app:
+    build:
+      context: .
+      dockerfile: benzhi.Dockerfile
+    environment:
+      - TZ=Asia/Shanghai
+      - TSVAULT_DIR=/data
+      - TSVAULT_ADDR=:8080
+    ports:
+      - "18103:8080"
+    volumes:
+      - app-data:/data
+    working_dir: /app
+    command:
+      - sh
+      - -c
+      - go build -o /tmp/tsvault ./cmd/tsvault && /tmp/tsvault -addr :8080 -data /data -web /app/web
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://127.0.0.1:8080/health || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 30s
+
+volumes:
+  app-data:
