@@ -44,10 +44,10 @@ func (v *Vault) Latest(ctx context.Context, series string) (types.Point, error) 
 	if err := ctx.Err(); err != nil {
 		return types.Point{}, types.ErrCanceled
 	}
-	// Hold the engine lock across the snapshot so a concurrent writer cannot
-	// mutate the cache while we read it.
-	v.mu.Lock()
-	defer v.mu.Unlock()
+	// latestSnapshot takes the read lock itself and copies the map, so a
+	// concurrent writer (updateLatest) cannot mutate it mid-read. Do NOT take
+	// the write lock here first: sync.RWMutex is not reentrant, so acquiring
+	// Lock and then RLock on the same goroutine self-deadlocks forever.
 	snap := v.latestSnapshot()
 	p, ok := snap[series]
 	if !ok {
