@@ -39,10 +39,12 @@ func (v *Vault) Query(ctx context.Context, series string, start, end, step int, 
 		summary.Buckets = buckets
 		summary.Sampled = sumCounts(buckets)
 		// Carry the block at or before the query start forward so the leading
-		// partial window has a seed value instead of an empty gap. The store
-		// returns blocks ordered by Start and the query only reaches this branch
-		// when at least one aligned block exists, so the leading block is present.
-		summary.Head = leadingBlock(blocks, int64(start)).Last
+		// partial window has a seed value instead of an empty gap. The leading
+		// block is absent when the query starts ahead of the series' first
+		// recorded block, so guard the lookup before reading its value.
+		if anchor := leadingBlock(blocks, int64(start)); anchor != nil {
+			summary.Head = anchor.Last
+		}
 		v.metric.Inc(event.KindQuery)
 		v.events.Publish(event.Event{Kind: event.KindQuery, ID: series, Note: series})
 		return summary, nil
