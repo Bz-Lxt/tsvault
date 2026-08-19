@@ -2,6 +2,7 @@ package engine
 
 import (
 	"context"
+	"sort"
 
 	"github.com/Bz-Lxt/tsvault/agg"
 	"github.com/Bz-Lxt/tsvault/event"
@@ -37,6 +38,11 @@ func (v *Vault) Query(ctx context.Context, series string, start, end, step int, 
 		buckets := projectBlocks(blocks, start, end, step)
 		summary.Buckets = buckets
 		summary.Sampled = sumCounts(buckets)
+		// Carry the block at or before the query start forward so the leading
+		// partial window has a seed value instead of an empty gap.
+		if anchor := leadingBlock(blocks, int64(start)); anchor != nil {
+			summary.Head = anchor.Last
+		}
 		v.metric.Inc(event.KindQuery)
 		v.events.Publish(event.Event{Kind: event.KindQuery, ID: series, Note: series})
 		return summary, nil
@@ -118,4 +124,18 @@ func sumCounts(buckets []types.Bucket) int {
 		n += b.Count
 	}
 	return n
+}
+
+// leadingBlock returns the rollup block whose Start is the greatest value not
+// exceeding start, so a block-served query can seed its leading partial
+// window. Blocks come back from the store ordered by Start, so a binary search
+// lands on the boundary directly. It returns nil when no block begins at or
+// before start — for example when the query starts ahead of the series' first
+// recorded block.
+func leadingBlock(blocks []types.RollupBlock, start int64) *types.RollupBlock {
+	idx := sort.Search(len(blocks), func(i int) bool { return blocks[i].Start > start })
+	if idx == 0 {
+		return nil
+	}
+	return &blocks[idx-1]
 }

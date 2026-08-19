@@ -10,6 +10,10 @@ type Summary struct {
 	Reducer string   `json:"reducer"`
 	Buckets []Bucket `json:"buckets"`
 	Sampled int      `json:"sampled"`
+	// Head is the value of the block that begins at or before the query start,
+	// carried forward so a plotting client can seed the leading partial window
+	// instead of rendering a gap before the first aligned block.
+	Head float64 `json:"head,omitempty"`
 }
 
 // Values projects the buckets through the reducer as a flat value series,
