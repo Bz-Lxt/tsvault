@@ -44,6 +44,10 @@ func (v *Vault) Latest(ctx context.Context, series string) (types.Point, error) 
 	if err := ctx.Err(); err != nil {
 		return types.Point{}, types.ErrCanceled
 	}
+	// Hold the engine lock across the snapshot so a concurrent writer cannot
+	// mutate the cache while we read it.
+	v.mu.Lock()
+	defer v.mu.Unlock()
 	snap := v.latestSnapshot()
 	p, ok := snap[series]
 	if !ok {
