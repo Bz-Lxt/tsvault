@@ -63,6 +63,12 @@ func (v *Vault) Write(ctx context.Context, series string, points []types.Point) 
 	_ = v.db.TouchSeries(ctx, series, stamp)
 	_ = v.db.SetSeq(ctx, "write", seq)
 
+	// Mirror the highest-timestamp point into the live cache so the latest
+	// endpoint can answer without a store scan. The slice is sorted by ts.
+	if len(clean) > 0 {
+		v.updateLatest(series, clean[len(clean)-1])
+	}
+
 	v.metric.Add(event.KindWrite, int64(len(clean)))
 	v.events.Publish(event.Event{Kind: event.KindWrite, ID: idgen.Tag(series), Note: series})
 	ack.Seq = seq

@@ -28,6 +28,7 @@ type Vault struct {
 	quota  *quota.Counter
 	metric *metric.Counters
 	events *event.Bus
+	latest map[string]types.Point
 }
 
 // Open creates or opens the vault in cfg.Dir, applying the schema and replaying
@@ -50,6 +51,7 @@ func Open(cfg config.Config) (*Vault, error) {
 	v := &Vault{
 		cfg: cfg, db: db, wal: j, clock: clk,
 		quota: quota.New(8192), metric: metric.New(), events: event.New(256),
+		latest: make(map[string]types.Point),
 	}
 	if err := v.replay(context.Background()); err != nil {
 		_ = v.Close()

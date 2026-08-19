@@ -105,7 +105,24 @@ func (s *Server) handleSeriesPrefix(w http.ResponseWriter, r *http.Request) {
 		s.handleQuery(w, r, name)
 		return
 	}
+	if tail == "latest" {
+		s.handleLatest(w, r, name)
+		return
+	}
 	http.NotFound(w, r)
+}
+
+func (s *Server) handleLatest(w http.ResponseWriter, r *http.Request, name string) {
+	if r.Method != http.MethodGet {
+		writeJSON(w, 405, map[string]string{"error": "method"})
+		return
+	}
+	p, err := s.vault.Latest(r.Context(), name)
+	if err != nil {
+		writeJSON(w, statusOf(err), map[string]string{"error": err.Error()})
+		return
+	}
+	writeJSON(w, 200, p)
 }
 
 func (s *Server) handleQuery(w http.ResponseWriter, r *http.Request, name string) {
